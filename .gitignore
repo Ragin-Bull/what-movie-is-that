@@ -225,3 +225,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Secrets: every .env variant and key file, but keep the example template
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
