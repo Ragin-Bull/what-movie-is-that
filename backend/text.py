@@ -16,6 +16,16 @@ def clean_text(text) -> str:
 def tokenize_text(text) -> list[str]:
     text = text.lower()
     text = unicodedata.normalize("NFKD", text)
-    text = "".join(c for c in text if not unicodedata.combining(c))   # é → e
-    text = re.sub(r"['’]", "", text)                                  # don't → dont
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = re.sub(r"['’]", "", text)
     return re.findall(r"[a-z0-9]+", text)
+
+
+def chunk_text(text, size=150, overlap=30):
+    words = text.split()
+    chunks = []
+    for start in range(0, len(words), size-overlap):
+        chunks.append(" ".join(words[start:size+start]))
+        if start + size >= len(words):
+            break
+    return chunks
