@@ -7,7 +7,7 @@ from text import tokenize_text
 class BM25:
     def __init__(self, movie_ids, token_lists, k1=1.5, b=0.75):
         self.k1, self.b = k1, b
-        self.index = defaultdict(dict)
+        self.index = defaultdict(dict) # {"word": {"movie_id": tf, ..other movies_ids} ...]}
         self.doc_len = {}
 
         for movie_id, tokens in zip(movie_ids, token_lists):
