@@ -4,7 +4,7 @@ def evaluate(search_fn, queries, k=10):
     rr_total = 0
 
     for query in queries:
-        ids = search_fn(query["query"])[:k]
+        ids = [movie_id for movie_id, _ in search_fn(query["query"], k)]
         correct_id = query["movie_id"]
 
         if correct_id in ids:

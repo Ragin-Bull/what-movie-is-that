@@ -7,12 +7,6 @@ class VectorSearch:
         self.vectors = vectors
         self.model = model
 
-    # def search(self, query, k=10):
-    #     query_embedding = self.model.encode(query, normalize_embeddings=True)
-    #     scores = self.vectors @ query_embedding
-    #     top = np.argsort(-scores)[:k]
-    #     return [(self.movie_ids[i], float(scores[i])) for i in top]
-
     def search(self, query, k=10):
         query_embedding = self.model.encode(query, normalize_embeddings=True)
         scores = self.vectors @ query_embedding
