@@ -17,7 +17,7 @@ const EXAMPLES = [
 const SHELVES = [
   { id: 'keyword', name: 'Keyword search', about: 'Matches the exact words you typed', empty: 'No plot contains any of those words.' },
   { id: 'vector', name: 'Meaning search', about: 'Matches what you meant', empty: 'Nothing found.' },
-  { id: 'combined', name: 'Both together', about: 'Merges the two shelves by rank', empty: 'Nothing found.' },
+  { id: 'combined', name: 'Both together', about: 'Merges both, then rereads the best 20', empty: 'Nothing found.' },
 ]
 
 const STORAGE_KEY = 'what-was-that-movie:scoreboard'
@@ -124,7 +124,7 @@ export default function App() {
                   }
                 }}
               />
-              <button className="find">Find it</button>
+              <button className="find">{status === 'loading' ? 'Looking…' : 'Find it'}</button>
             </div>
           </form>
           <p className="plain try" id="try">Or try one of these:</p>
@@ -148,7 +148,7 @@ export default function App() {
       <main className="wrap" ref={shelves}>
         <p className="status" role="status">
           {status === 'idle' && 'Your results will line up here, one shelf for each kind of search.'}
-          {status === 'loading' && 'Searching the shelves…'}
+          {status === 'loading' && 'Reading the best matches. This takes a few seconds…'}
           {status === 'done' &&
             `Searched ${found.results.total_films.toLocaleString('en')} films. Open a tape to read the plot.`}
         </p>
