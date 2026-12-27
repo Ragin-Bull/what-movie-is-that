@@ -1,22 +1,26 @@
 # The API: loads the saved indexes once, then answers searches for the frontend
 import os
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from bm25 import BM25
 from fusion import HybridSearch
+from rerank import Reranker
 from text import clean_text, tokenize_text
 from vector import VectorSearch
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 movies = {}    # movie_id -> {movie_id, title, year, plot}
-engines = {}   # keyword, vector, combined
+engines = {}   # keyword, vector, hybrid, reranker
+
+RERANK_DEPTH = 20   # depth 50 scored slightly better but took over twice as long
 
 
 @asynccontextmanager
@@ -31,13 +35,16 @@ async def lifespan(app):
             "plot": clean_text(row.plot),
         }
 
-    chunk_ids = pd.read_parquet(DATA / "index" / "chunks.parquet")["movie_id"].tolist()
+    chunks = pd.read_parquet(DATA / "index" / "chunks.parquet")
+    chunks_by_movie = chunks.groupby("movie_id")["chunk"].apply(list).to_dict()
     chunk_vectors = np.load(DATA / "index" / "chunk_vectors.npy")
     model = SentenceTransformer("all-MiniLM-L6-v2")
+    cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L6-v2")
 
     engines["keyword"] = BM25(list(movies), [tokenize_text(m["plot"]) for m in movies.values()])
-    engines["vector"] = VectorSearch(chunk_ids, chunk_vectors, model)
-    engines["combined"] = HybridSearch([engines["keyword"], engines["vector"]])
+    engines["vector"] = VectorSearch(chunks["movie_id"].tolist(), chunk_vectors, model)
+    engines["hybrid"] = HybridSearch([engines["keyword"], engines["vector"]])
+    engines["reranker"] = Reranker(engines["hybrid"], chunks_by_movie, cross_encoder, RERANK_DEPTH)
     yield
 
 
@@ -50,14 +57,32 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET"])
 SearchText = Query(min_length=1, max_length=500)
 
 
+@lru_cache(maxsize=256)
+def reranked(q):
+    """Reranking takes seconds, so remember it: /rank often follows /search with the same query."""
+    return tuple(engines["reranker"].search(q, RERANK_DEPTH))
+
+
+def position(movie_id, results):
+    ids = [found_id for found_id, _ in results]
+    return ids.index(movie_id) + 1 if movie_id in ids else None
+
+
 @app.get("/search")
-def search(q: str = SearchText, k: int = Query(5, ge=1, le=50)):
+def search(q: str = SearchText, k: int = Query(5, ge=1, le=RERANK_DEPTH)):
     """The top k movies from each method."""
     results = {
-        name: [{**movies[movie_id], "score": score} for movie_id, score in engine.search(q, k)]
-        for name, engine in engines.items()
+        "keyword": engines["keyword"].search(q, k),
+        "vector": engines["vector"].search(q, k),
+        "combined": reranked(q)[:k],
     }
-    return {"total_films": len(movies), **results}
+    return {
+        "total_films": len(movies),
+        **{
+            name: [{**movies[movie_id], "score": score} for movie_id, score in found]
+            for name, found in results.items()
+        },
+    }
 
 
 @app.get("/rank")
@@ -66,11 +91,17 @@ def rank(movie_id: int, q: str = SearchText):
     if movie_id not in movies:
         raise HTTPException(404, "No film with that ID")
 
-    ranks = {}
-    for name, engine in engines.items():
-        found = [found_id for found_id, _ in engine.search(q, len(movies))]
-        ranks[name] = found.index(movie_id) + 1 if movie_id in found else None
-    return ranks
+    everything = len(movies)
+    # The reranker only reorders the top 20. Films below that keep their hybrid rank.
+    combined = position(movie_id, reranked(q))
+    if combined is None:
+        combined = position(movie_id, engines["hybrid"].search(q, everything))
+
+    return {
+        "keyword": position(movie_id, engines["keyword"].search(q, everything)),
+        "vector": position(movie_id, engines["vector"].search(q, everything)),
+        "combined": combined,
+    }
 
 
 @app.get("/films")
