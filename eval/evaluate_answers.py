@@ -2,8 +2,8 @@
 
 Run from the project folder:  .venv/bin/python eval/evaluate_answers.py
 
-Free models allow 50 requests a day, so every answer is saved in data/answers.json.
-A saved answer is reused until the model, the prompt or the plots shown to it change.
+Every answer is saved in data/answers.json, so running this again costs nothing.
+A saved answer is reused until the model, its hosts, the prompt or the plots shown to it change.
 """
 import hashlib
 import json
@@ -17,7 +17,7 @@ sys.path.append(str(ROOT / "backend"))
 from fastapi.testclient import TestClient
 
 from api import app, engines, movies
-from generate import MODEL, LLMError, ask_llm, build_messages, generate_answer
+from generate import HOSTS, MODEL, LLMError, ask_llm, build_messages, generate_answer
 
 SAVED = ROOT / "data" / "answers.json"
 SHOWN = 5   # how many films the LLM sees
@@ -25,9 +25,9 @@ saved = json.loads(SAVED.read_text()) if SAVED.exists() else {}
 
 
 def ask_and_save(messages):
-    key = hashlib.sha256(json.dumps([MODEL, messages]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([MODEL, HOSTS, messages]).encode()).hexdigest()
     if key not in saved:
-        time.sleep(3)   # the free limit is 20 requests a minute
+        time.sleep(3)   # free models allow 20 requests a minute
         saved[key] = ask_llm(messages)
         SAVED.write_text(json.dumps(saved, indent=1))
     return saved[key]

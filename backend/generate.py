@@ -10,7 +10,18 @@ import httpx
 from text import tokenize_text
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-MODEL = "nvidia/nemotron-3.5-super-vl:free"
+# Paid, roughly $0.0003 an answer. For free (50 answers a day), set LLM_MODEL to the same name plus ":free"
+MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl")
+# OpenRouter passes each request to one of several companies running the model, and they don't answer equally well.
+HOSTS = {
+    "order": ["deepinfra", "river"],   # did best in our test. Others are used if both are down
+    "ignore": ["darkbloom"],           # failed about half of our requests
+    "require_parameters": True,        # only companies that enforce ANSWER_FORMAT
+    "data_collection": "deny",         # and that don't collect what people type
+}
+if MODEL.endswith(":free"):
+    HOSTS = {"require_parameters": True}   # free models have a single host
+
 MIN_QUOTE_WORDS = 4   # shorter quotes could match almost any plot
 
 SYSTEM_PROMPT = """You identify films from a person's vague memory of the plot.
@@ -74,7 +85,7 @@ def build_messages(query, candidates):
     ]
 
 
-def ask_llm(messages, tries=3):
+def ask_llm(messages, tries=3, timeout=60):
     """Send the messages to OpenRouter and return the model's answer as a dict."""
     headers = {"Authorization": f"Bearer {load_key()}"}
     body = {
@@ -84,6 +95,7 @@ def ask_llm(messages, tries=3):
         "temperature": 0,
         "max_tokens": 400,
         "reasoning": {"enabled": False},   # answers faster
+        "provider": HOSTS,
     }
 
     problem = ""
@@ -91,7 +103,7 @@ def ask_llm(messages, tries=3):
         if attempt:
             time.sleep(3 * attempt)
         try:
-            response = httpx.post(URL, headers=headers, json=body, timeout=60)
+            response = httpx.post(URL, headers=headers, json=body, timeout=timeout)
         except httpx.HTTPError as error:
             problem = type(error).__name__
             continue

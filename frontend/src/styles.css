@@ -97,6 +97,23 @@ label.plain { font-weight: 600; font-size: 19px; margin-bottom: 6px; }
 .status:empty { display: none; }
 .busy { opacity: .5; }
 
+/* The LLM's pick. The minimum height stops the shelves jumping when it arrives. */
+.answer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 190px;
+  margin: 12px 0 32px;
+  padding: 20px 24px;
+  border: 3px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper);
+}
+.answer h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); overflow-wrap: anywhere; }
+.answer h2 span { font: 21px/1 'Familjen Grotesk Variable', sans-serif; }
+.answer blockquote { max-width: 65ch; margin: 10px 0 16px; font: 22px/1.25 var(--hand); overflow-wrap: anywhere; }
+
 .shelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; align-items: start; margin-top: 16px; }
 .shelf h2 { font-size: 28px; }
 .shelf ol { margin-top: 24px; padding-bottom: 8px; border-bottom: 12px solid var(--teal); }
@@ -212,6 +229,7 @@ footer a { color: inherit; }
   h1 { text-shadow: 1px 1px var(--red), 2px 2px var(--red), 3px 3px var(--red); }
   .ask { flex-direction: column; }
   .find { flex: none; height: 54px; }
+  .answer { padding: 16px; margin-bottom: 24px; }
   .finder form div { flex-wrap: wrap; }
   .finder input { width: 100%; }
   .finder form .outline { width: 100%; }

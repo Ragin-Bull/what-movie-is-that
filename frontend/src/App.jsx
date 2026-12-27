@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { searchFilms, rankOf } from './api.js'
+import { searchFilms, askForAnswer, rankOf } from './api.js'
+import Answer from './Answer.jsx'
 import Shelf from './Shelf.jsx'
 import RankFinder from './RankFinder.jsx'
 import Scoreboard from './Scoreboard.jsx'
@@ -35,6 +36,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [found, setFound] = useState(null) // { query, results }
   const [status, setStatus] = useState('idle') // idle, loading, done, error
+  const [answer, setAnswer] = useState(null) // { kind: loading | found | unsure | limit | error, film, quote }
   const [open, setOpen] = useState(null) // { shelf, movieId }
   const [scores, setScores] = useState(loadScores)
   const [saveError, setSaveError] = useState(false)
@@ -76,8 +78,20 @@ export default function App() {
       setFound({ query, results })
       setOpen(null)
       setStatus('done')
+      getAnswer(query, controller.signal)
     } catch (error) {
       if (error.name !== 'AbortError') setStatus('error')
+    }
+  }
+
+  // Asked for after the shelves appear, so a slow or missing answer never holds them up
+  async function getAnswer(query, signal) {
+    setAnswer({ kind: 'loading' })
+    try {
+      const { film, quote } = await askForAnswer(query, signal)
+      setAnswer(film ? { kind: 'found', film, quote } : { kind: 'unsure' })
+    } catch (error) {
+      if (error.name !== 'AbortError') setAnswer({ kind: error.status === 429 ? 'limit' : 'error' })
     }
   }
 
@@ -148,7 +162,7 @@ export default function App() {
       <main className="wrap" ref={shelves}>
         <p className="status" role="status">
           {status === 'idle' && 'Your results will line up here, one shelf for each kind of search.'}
-          {status === 'loading' && 'Reading the best matches. This takes a few seconds…'}
+          {status === 'loading' && 'Searching the shelves. This takes a few seconds…'}
           {status === 'done' &&
             `Searched ${found.results.total_films.toLocaleString('en')} films. Open a tape to read the plot.`}
         </p>
@@ -161,6 +175,7 @@ export default function App() {
 
         {found && (
           <div className={status === 'loading' ? 'busy' : undefined} aria-busy={status === 'loading'}>
+            {answer && <Answer answer={answer} onPick={recordWin} isRecorded={isRecorded} />}
             <div className="shelves">
               {SHELVES.map((shelf) => (
                 <Shelf

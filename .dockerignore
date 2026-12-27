@@ -1,0 +1,8 @@
+# Leave everything out, then allow only what the backend needs.
+# A new file, such as a .env, can't end up in the image by accident.
+*
+!requirements.txt
+!backend/*.py
+!data/movies_7k.parquet
+!data/index/chunks.parquet
+!data/index/chunk_vectors.npy
